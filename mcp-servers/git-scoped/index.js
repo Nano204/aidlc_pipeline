@@ -88,7 +88,10 @@ function gitCommitScoped({ caller_agent_id, files, message, project_root }) {
   } catch {
     // staged diff exists
   }
-  const out = runGit(root, ["commit", "-m", message]);
+  const sig = `Signed-off-by: ${caller_agent_id}`;
+  const trimmed = (message || "").trimEnd();
+  const signedMessage = trimmed.endsWith(sig) ? trimmed : `${trimmed}\n\n${sig}`;
+  const out = runGit(root, ["commit", "-m", signedMessage]);
   return { status: "ok", branch, files: normFiles, output: out };
 }
 
@@ -152,6 +155,30 @@ function gitStatusOrDiff({ caller_agent_id, mode, base_ref = "dev", target_ref =
   throw new Error(`Unsupported mode: ${mode}`);
 }
 
+function gitInitMonorepo({ caller_agent_id, project_root }) {
+  loadAgentPolicy(caller_agent_id);
+  if (caller_agent_id !== "devops") {
+    throw new Error("POLICY_VIOLATION: Only 'devops' may initialize the product monorepo.");
+  }
+  const root = resolveProjectRoot(project_root);
+  fs.mkdirSync(root, { recursive: true });
+  if (!fs.existsSync(path.join(root, ".git"))) {
+    runGit(root, ["init", "-b", "main"]);
+  }
+  try {
+    runGit(root, ["rev-parse", "--verify", "HEAD"]);
+  } catch {
+    runGit(root, ["commit", "--allow-empty", "-m", "chore(init): bootstrap product monorepo"]);
+  }
+  try {
+    runGit(root, ["rev-parse", "--verify", "dev"]);
+    runGit(root, ["checkout", "dev"]);
+  } catch {
+    runGit(root, ["checkout", "-b", "dev"]);
+  }
+  return { status: "ok", branch: getCurrentBranch(root), project_root: root };
+}
+
 async function main() {
   const server = new Server({ name: "git-scoped", version: "1.0.0" }, { capabilities: { tools: {} } });
 
@@ -185,6 +212,18 @@ async function main() {
         },
       },
       {
+        name: "git_init_monorepo",
+        description: "Initialize product Git monorepo with main and dev branches (devops only).",
+        inputSchema: {
+          type: "object",
+          properties: {
+            caller_agent_id: { type: "string" },
+            project_root: { type: "string" },
+          },
+          required: ["caller_agent_id"],
+        },
+      },
+      {
         name: "git_inspect",
         description: "Read-only git inspection (status, diff, diff_names, log, show, rev_parse, is_ancestor).",
         inputSchema: {
@@ -210,6 +249,9 @@ async function main() {
     if (name === "git_merge_to_dev") {
       return { content: [{ type: "text", text: JSON.stringify(gitMergeToDev(args)) }] };
     }
+    if (name === "git_init_monorepo") {
+      return { content: [{ type: "text", text: JSON.stringify(gitInitMonorepo(args)) }] };
+    }
     if (name === "git_inspect") {
       return { content: [{ type: "text", text: gitStatusOrDiff(args) }] };
     }
@@ -227,4 +269,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { gitCommitScoped, gitMergeToDev, gitStatusOrDiff };
+module.exports = { gitCommitScoped, gitMergeToDev, gitInitMonorepo, gitStatusOrDiff };

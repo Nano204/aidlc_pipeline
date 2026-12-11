@@ -22,7 +22,7 @@ permissions:
     state_rw_overrides: {}
   shell:
     enabled: true
-    allow_commands: ["scripts/qa-env-up.sh", "scripts/qa-env-down.sh"]
+    allow_commands: ["scripts/qa-env-up.sh", "scripts/qa-env-down.sh", "bash scripts/qa-env-up.sh", "bash scripts/qa-env-down.sh"]
     deny_commands: ["rm -rf /"]
     cwd_scope: "."
   git:

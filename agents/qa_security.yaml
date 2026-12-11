@@ -14,7 +14,7 @@ playbooks:
 permissions:
   filesystem:
     rw: []
-    ro: ["frontend/**", "backend/**", "specs/api-contracts.md", "**/.env.example", ".backlog/**"]
+    ro: ["frontend/**", "backend/**", "tests/api/**", "specs/api-contracts.md", "**/.env.example", ".backlog/**", "package.json", "pyproject.toml", "docker-compose*.yml"]
     deny: ["frontend/** (W)", "backend/** (W)", "specs/** (W)", "tests/** (W)", "**/.env", "**/.env.*", "!**/.env.example"]
     state_rw_overrides: {}
   shell:

@@ -16,13 +16,13 @@ playbooks:
   - "release-deploy"
 permissions:
   filesystem:
-    rw: ["docker-compose*.yml", "Dockerfile*", ".github/**", ".gitignore", ".aiignore", "**/.env.example"]
+    rw: ["**/docker-compose*.yml", "**/Dockerfile*", ".github/**", ".gitignore", ".aiignore", "**/.env.example", "**/.gitkeep"]
     ro: ["specs/**", "memory/**", "frontend/**", "backend/**", "tests/**", ".backlog/**"]
     deny: ["frontend/src/**", "backend/src/**", "**/.env", "**/.env.*", "!**/.env.example"]
     state_rw_overrides: {}
   shell:
     enabled: true
-    allow_commands: ["docker", "docker-compose", "git", "npm", "npx", "vercel", "railway", "scripts/qa-env-up.sh", "scripts/qa-env-down.sh"]
+    allow_commands: ["docker", "docker-compose", "npm", "npx", "vercel", "railway", "scripts/qa-env-up.sh", "scripts/qa-env-down.sh"]
     deny_commands: ["rm -rf /"]
     cwd_scope: "."
   git:

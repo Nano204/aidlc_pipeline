@@ -8,3 +8,4 @@ mcp-servers/.venv/
 __pycache__/
 *.pyc
 .DS_Store
+po-notifications.log

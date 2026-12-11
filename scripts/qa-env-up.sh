@@ -18,13 +18,25 @@ for layer in backend frontend; do
   elif [[ -f "$EXAMPLE_FILE" && -f "$ENV_FILE" ]]; then
     MISSING_KEYS=0
     while IFS= read -r line || [[ -n "$line" ]]; do
-      [[ -z "$line" || "$line" =~ ^[[:space:]]*# ]] && continue
+      line="${line%$'\r'}"
+      [[ -z "$line" || "$line" =~ ^[[:space:]]*# || "$line" != *=* ]] && continue
       KEY="${line%%=*}"
-      if ! grep -qE "^${KEY}=" "$ENV_FILE"; then
+      KEY="${KEY//[[:space:]]/}"
+      if ! grep -qE "^[[:space:]]*${KEY}=" "$ENV_FILE"; then
         echo "ERROR: Missing key '$KEY' in $layer/.env (defined in $layer/.env.example)" >&2
         MISSING_KEYS=1
       fi
     done < "$EXAMPLE_FILE"
+    while IFS= read -r line || [[ -n "$line" ]]; do
+      line="${line%$'\r'}"
+      [[ -z "$line" || "$line" =~ ^[[:space:]]*# || "$line" != *=* ]] && continue
+      KEY="${line%%=*}"
+      KEY="${KEY//[[:space:]]/}"
+      if ! grep -qE "^[[:space:]]*${KEY}=" "$EXAMPLE_FILE"; then
+        echo "ERROR: Undocumented key '$KEY' in $layer/.env (missing from $layer/.env.example)" >&2
+        MISSING_KEYS=1
+      fi
+    done < "$ENV_FILE"
     if [[ "$MISSING_KEYS" -ne 0 ]]; then
       exit 1
     fi

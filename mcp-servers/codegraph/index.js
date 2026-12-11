@@ -27,7 +27,7 @@ function walkCodeFiles(dir, root, out = []) {
 function extractImports(filePath, root) {
   const content = fs.readFileSync(path.join(root, filePath), "utf-8");
   const imports = [];
-  const jsRe = /(?:import\s+.*?\s+from\s+|require\s*\(\s*)["']([^"']+)["']/g;
+  const jsRe = /(?:(?:import|export)\s+[\s\S]*?\s+from\s+|require\s*\(\s*|import\s*\(\s*)["']([^"']+)["']/g;
   const pyRe = /^\s*(?:from\s+([\w.]+)\s+import|import\s+([\w.]+))/gm;
   let m;
   while ((m = jsRe.exec(content)) !== null) imports.push({ spec: m[1], kind: "js" });
@@ -63,6 +63,10 @@ function analyzeDiffImpact({ caller_agent_id, base_ref = "dev", project_root }) 
         const norm = path.posix.normalize(path.posix.join(path.posix.dirname(f), spec));
         addRevDep(norm, f);
         addRevDep(`${norm}/index`, f);
+      } else if (spec.startsWith("@/") || spec.startsWith("src/")) {
+        const stripped = spec.replace(/^@\//, "").replace(/^src\//, "");
+        addRevDep(stripped, f);
+        addRevDep(`src/${stripped}`, f);
       } else {
         addRevDep(spec, f);
       }
@@ -97,7 +101,9 @@ function analyzeDiffImpact({ caller_agent_id, base_ref = "dev", project_root }) 
     );
   });
   const recommendFull =
-    diffError || impactedList.length > 5 || changed.some((f) => f.includes("specs/") || f.includes("auth") || f.includes("schema"));
+    diffError ||
+    impactedList.length > 5 ||
+    changed.some((f) => (f.includes("specs/") && !f.startsWith("specs/mockups/")) || f.includes("auth") || f.includes("schema"));
 
   return {
     changed_files: changed,

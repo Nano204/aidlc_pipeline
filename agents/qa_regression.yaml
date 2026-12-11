@@ -21,7 +21,7 @@ permissions:
     state_rw_overrides: {}
   shell:
     enabled: true
-    allow_commands: ["npm", "pnpm", "yarn", "npx", "vitest", "jest", "pytest", "playwright"]
+    allow_commands: ["npm", "pnpm", "yarn", "npx", "vitest", "jest", "pytest", "python", "python3", "go", "cargo", "playwright"]
     deny_commands: ["docker", "docker-compose", "rm -rf /"]
     cwd_scope: "."
   git:

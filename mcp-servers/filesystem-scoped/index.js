@@ -6,7 +6,7 @@ const path = require("path");
 const { Server } = require("@modelcontextprotocol/sdk/server/index.js");
 const { StdioServerTransport } = require("@modelcontextprotocol/sdk/server/stdio.js");
 const { CallToolRequestSchema, ListToolsRequestSchema } = require("@modelcontextprotocol/sdk/types.js");
-const { loadAgentPolicy, resolveProjectRoot, matchesAny, matchesDeny } = require("../policy-loader");
+const { loadAgentPolicy, resolveProjectRoot, matchesAny, matchesDeny, trackToolCall } = require("../policy-loader");
 
 function isSecretEnvPath(relPath) {
   const norm = relPath.replace(/\\/g, "/").replace(/^\.\//, "");
@@ -30,6 +30,13 @@ function backlogHasIssues(root) {
   return fs.existsSync(backlogDir) && fs.readdirSync(backlogDir).some((f) => f.endsWith(".md"));
 }
 
+function allBacklogIssuesAreDraft(root) {
+  const backlogDir = path.join(root, ".backlog");
+  if (!fs.existsSync(backlogDir)) return true;
+  const files = fs.readdirSync(backlogDir).filter((f) => f.endsWith(".md"));
+  return files.every((f) => extractStatusFromContent(fs.readFileSync(path.join(backlogDir, f), "utf-8")) === "Draft");
+}
+
 function extractStatusFromContent(content) {
   const m = content.match(/^---\r?\n[\s\S]*?\bstatus:\s*([^\r\n#]+)/m);
   return m ? m[1].trim().replace(/^["']|["']$/g, "") : null;
@@ -45,9 +52,25 @@ function resolveLiveIssueStatus(root, issueId, providedStatus) {
     return extractStatusFromContent(fs.readFileSync(issueFile, "utf-8"));
   }
   if (backlogHasIssues(root)) {
-    return null;
+    return allBacklogIssuesAreDraft(root) ? "Draft" : null;
   }
   return providedStatus || null;
+}
+
+const ACTIVE_BUILD_QA_STATUSES = new Set([
+  "BE_In_Progress",
+  "BE_Gate2_Pending",
+  "BE_In_QA",
+  "FE_In_Progress",
+  "FE_Gate2_Pending",
+  "FE_In_QA",
+]);
+
+function hasActiveBuildOrQaIssue(root) {
+  const backlogDir = path.join(root, ".backlog");
+  if (!fs.existsSync(backlogDir)) return false;
+  const files = fs.readdirSync(backlogDir).filter((f) => f.endsWith(".md"));
+  return files.some((f) => ACTIVE_BUILD_QA_STATUSES.has(extractStatusFromContent(fs.readFileSync(path.join(backlogDir, f), "utf-8"))));
 }
 
 function assertSpecsWritable(root, rel, callerAgentId, issueStatus, issueId) {
@@ -58,6 +81,9 @@ function assertSpecsWritable(root, rel, callerAgentId, issueStatus, issueId) {
   }
   if (!liveStatus && backlogHasIssues(root)) {
     throw new Error("ACCESS_DENIED: specs/ write requires issue_id pointing to a Draft issue when .backlog/ has issues.");
+  }
+  if (!rel.startsWith("specs/mockups/") && hasActiveBuildOrQaIssue(root)) {
+    throw new Error("ACCESS_DENIED: shared specs/ are frozen while another issue is in active build or QA.");
   }
 }
 
@@ -119,6 +145,7 @@ function writeFileScoped({ caller_agent_id, file_path, content, issue_status, is
   }
   fs.mkdirSync(path.dirname(abs), { recursive: true });
   fs.writeFileSync(abs, content, "utf-8");
+  trackToolCall(root, caller_agent_id, { issueId: issue_id || null });
   return { status: "ok", path: rel };
 }
 
@@ -150,9 +177,11 @@ function deleteFileScoped({ caller_agent_id, file_path, issue_status, issue_id, 
     throw new Error(`ACCESS_DENIED: '${caller_agent_id}' lacks RW/delete access to '${rel}'`);
   }
   if (!fs.existsSync(abs)) {
+    trackToolCall(root, caller_agent_id, { issueId: issue_id || null });
     return { status: "ok", deleted: rel, note: "already_absent" };
   }
   fs.unlinkSync(abs);
+  trackToolCall(root, caller_agent_id, { issueId: issue_id || null });
   return { status: "ok", deleted: rel };
 }
 

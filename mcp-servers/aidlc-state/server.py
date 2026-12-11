@@ -2,10 +2,12 @@
 """AIDLC State Machine MCP Server."""
 
 import datetime
+import hashlib
 import json
 import os
 import re
 import subprocess
+import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -43,7 +45,22 @@ mcp = MCPServer("aidlc-state")
 def _resolve_project_root(project_root: str | None = None) -> Path:
     raw = project_root or os.environ.get("PROJECT_ROOT", "")
     if not raw or raw == "${PROJECT}":
-        raise ValueError("PROJECT_ROOT is not set to a concrete project path.")
+        active_file = AIDLC_ROOT / ".active-project"
+        if active_file.is_file():
+            active_name = active_file.read_text(encoding="utf-8").strip()
+            if active_name and re.fullmatch(r"[a-zA-Z0-9._-]+", active_name):
+                return (AIDLC_ROOT / ".projects" / active_name).resolve()
+        projects_dir = AIDLC_ROOT / ".projects"
+        if projects_dir.is_dir():
+            dirs = sorted(p for p in projects_dir.iterdir() if p.is_dir() and not p.name.startswith("."))
+            if len(dirs) == 1:
+                return dirs[0].resolve()
+            if len(dirs) > 1:
+                names = ", ".join(d.name for d in dirs)
+                raise ValueError(
+                    f"PROJECT_ROOT is not set and multiple projects exist in .projects/ ({names}). Pass project_root or set PROJECT_ROOT."
+                )
+        raise ValueError("PROJECT_ROOT is not set to a concrete project path (no project found in .projects/).")
     p = Path(raw)
     if not p.is_absolute():
         p = AIDLC_ROOT / p
@@ -91,6 +108,35 @@ def _run_git(project_root: Path, args: list[str]) -> tuple[int, str]:
     return res.returncode, (res.stdout + res.stderr).strip()
 
 
+def _run_git_checked(project_root: Path, args: list[str]) -> str:
+    rc, out = _run_git(project_root, args)
+    if rc != 0:
+        raise RuntimeError(f"GIT_ERROR: git {' '.join(args)} failed: {out}")
+    return out
+
+
+def _reset_tool_call_counter(project_root: Path) -> None:
+    digest = hashlib.sha256(str(project_root.resolve()).encode("utf-8")).hexdigest()[:12]
+    tmp_dir = Path(tempfile.gettempdir())
+    for counter_file in tmp_dir.glob(f"aidlc-tool-cap-{digest}*.json"):
+        try:
+            counter_file.unlink()
+        except OSError:
+            pass
+
+
+def _commit_issue_file(project_root: Path, issue_path: Path, caller_agent_id: str, issue_id: str, msg: str) -> None:
+    rc, branch = _run_git(project_root, ["rev-parse", "--abbrev-ref", "HEAD"])
+    if rc != 0 or branch == "NO_GIT":
+        return
+    if branch.startswith("feat/issue-") or (branch == "dev" and caller_agent_id == "devops"):
+        rel_issue = f".backlog/{issue_path.name}"
+        _run_git(project_root, ["add", "--", rel_issue])
+        diff_rc, _ = _run_git(project_root, ["diff", "--cached", "--quiet"])
+        if diff_rc != 0:
+            _run_git(project_root, ["commit", "-m", f"chore({issue_id}): {msg}"])
+
+
 def _notify_po(issue_id: str, new_status: str, reason: str) -> None:
     if NOTIFY_SCRIPT.is_file() and os.access(NOTIFY_SCRIPT, os.X_OK):
         subprocess.run([str(NOTIFY_SCRIPT), issue_id, new_status, reason], check=False)
@@ -136,6 +182,27 @@ VALID_PO_TRANSITIONS = {
     "FE_Gate2_Pending": {"FE_In_QA", "FE_In_Progress"},
     "Gate3_Pending": {"Ready_for_Dev", "BE_In_Progress", "FE_In_Progress", "Draft"},
 }
+
+
+@mcp.tool()
+def set_active_project(
+    caller_agent_id: str,
+    project_name: str,
+) -> dict[str, Any]:
+    """Set the active project in .active-project (architect only) and ensure .projects/<project_name> exists."""
+    if caller_agent_id != "architect":
+        raise PermissionError("POLICY_VIOLATION: Only 'architect' may call set_active_project.")
+    _load_agent_policy(caller_agent_id)
+    name = (project_name or "").strip()
+    if not name or not re.fullmatch(r"[a-zA-Z0-9._-]+", name):
+        raise ValueError(f"Invalid project_name '{project_name}'. Use only [a-zA-Z0-9._-]+.")
+    project_dir = (AIDLC_ROOT / ".projects" / name).resolve()
+    project_dir.mkdir(parents=True, exist_ok=True)
+    (AIDLC_ROOT / ".active-project").write_text(name + "\n", encoding="utf-8")
+    return {
+        "active_project": name,
+        "project_root": str(project_dir),
+    }
 
 
 @mcp.tool()
@@ -213,6 +280,7 @@ def append_handoff(
     else:
         body = body.rstrip() + "\n" + block
     _write_issue(path, fm, body)
+    _commit_issue_file(proj, path, caller_agent_id, fm.get("id", issue_id), "progress update")
     return json.dumps({"status": "ok", "timestamp": ts})
 
 
@@ -231,6 +299,7 @@ def log_progress(caller_agent_id: str, issue_id: str, note: str, project_root: s
     else:
         body = body.rstrip() + "\n" + line
     _write_issue(path, fm, body)
+    _commit_issue_file(proj, path, caller_agent_id, fm.get("id", issue_id), "progress update")
     return json.dumps({"status": "ok", "timestamp": ts})
 
 
@@ -269,6 +338,21 @@ def set_issue_status(
     scope = fm.get("scope", "fullstack")
     gov = fm.get("governance", "Normal")
     gate2 = fm.get("gate2_approved", {}) or {}
+
+    # Gate 2 approval tracking (supports direct MCP calls as well as cli.py)
+    if old_status == "BE_Gate2_Pending" and new_status == "BE_In_QA":
+        fm.setdefault("gate2_approved", {})["be"] = True
+        gate2 = fm["gate2_approved"]
+    if old_status == "FE_Gate2_Pending" and new_status == "FE_In_QA":
+        fm.setdefault("gate2_approved", {})["fe"] = True
+        gate2 = fm["gate2_approved"]
+
+    # Gate 3 rejection scope guard
+    if old_status == "Gate3_Pending":
+        if new_status == "BE_In_Progress" and scope == "frontend_only":
+            raise PermissionError("SCOPE_VIOLATION: frontend_only issue cannot reject Gate3_Pending -> BE_In_Progress.")
+        if new_status == "FE_In_Progress" and scope == "backend_only":
+            raise PermissionError("SCOPE_VIOLATION: backend_only issue cannot reject Gate3_Pending -> FE_In_Progress.")
 
     # Gate 1 Turbo override & scope check
     if old_status == "Gate1_Pending":
@@ -340,6 +424,40 @@ def set_issue_status(
         if old_status != new_status:
             fm["system_retries"] = "0/3"
 
+    # Single-worktree concurrency & dirty-tree guard before switching branches
+    h = _issue_hash(fm.get("id", issue_id))
+    branch_name = f"feat/issue-{h}"
+    if new_status in {"BE_In_Progress", "FE_In_Progress"}:
+        active_statuses = {
+            "BE_In_Progress",
+            "BE_Gate2_Pending",
+            "BE_In_QA",
+            "FE_In_Progress",
+            "FE_Gate2_Pending",
+            "FE_In_QA",
+            "Gate3_Pending",
+            "Ready_for_Dev",
+        }
+        backlog_dir = proj / ".backlog"
+        if backlog_dir.is_dir():
+            for other in sorted(backlog_dir.glob("issue-*.md")):
+                if other.name == path.name:
+                    continue
+                other_fm, _ = _parse_issue(other)
+                if other_fm.get("status") in active_statuses:
+                    raise PermissionError(
+                        f"CONCURRENCY_VIOLATION: Issue '{other_fm.get('id', other.stem)}' is currently '{other_fm.get('status')}'. "
+                        "Complete or pause it before starting another issue in the shared workspace."
+                    )
+
+    rc_cur, current_branch = _run_git(proj, ["rev-parse", "--abbrev-ref", "HEAD"])
+    if rc_cur == 0 and current_branch not in {"NO_GIT", branch_name} and new_status != "Deployed_Dev":
+        _, dirty = _run_git(proj, ["status", "--porcelain", "--", "backend", "frontend", "tests"])
+        if dirty:
+            raise RuntimeError(
+                f"DIRTY_WORKTREE: Uncommitted changes in backend/frontend/tests on '{current_branch}' prevent switching to '{branch_name}'."
+            )
+
     # Git branch setup before updating issue file (never commit Draft/Gate1 artifacts directly to dev)
     h = _issue_hash(fm.get("id", issue_id))
     branch_name = f"feat/issue-{h}"
@@ -354,15 +472,15 @@ def set_issue_status(
         if rc != 0:
             base_rc, _ = _run_git(proj, ["rev-parse", "--verify", "dev"])
             if base_rc == 0:
-                _run_git(proj, ["checkout", "-b", branch_name, "dev"])
+                _run_git_checked(proj, ["checkout", "-b", branch_name, "dev"])
             else:
-                _run_git(proj, ["checkout", "-b", branch_name])
+                _run_git_checked(proj, ["checkout", "-b", branch_name])
         else:
-            _run_git(proj, ["checkout", branch_name])
+            _run_git_checked(proj, ["checkout", branch_name])
     elif new_status != "Deployed_Dev":
         rc, _ = _run_git(proj, ["rev-parse", "--verify", branch_name])
         if rc == 0:
-            _run_git(proj, ["checkout", branch_name])
+            _run_git_checked(proj, ["checkout", branch_name])
 
     # Invalidate certification tag & restore purged mockup on Gate 3 rejection
     if old_status == "Gate3_Pending" and new_status in {"BE_In_Progress", "FE_In_Progress", "Draft"}:
@@ -371,31 +489,36 @@ def set_issue_status(
         if not (proj / mockup_rel).exists():
             rc, commit_hash = _run_git(proj, ["log", "-n", "1", "--format=%H", "--", mockup_rel])
             if rc == 0 and commit_hash:
-                _run_git(proj, ["checkout", f"{commit_hash}^", "--", mockup_rel])
+                _run_git_checked(proj, ["checkout", f"{commit_hash}^", "--", mockup_rel])
 
     fm["status"] = new_status
     fm["current_owner"] = owner_for_state(new_status)
     _write_issue(path, fm, body)
 
-    # Deterministic commits for .backlog/ (all transitions) and specs/ (Draft / Gate 1 / QA closure)
+    # Deterministic commits for this issue's .backlog/ file (all transitions) and specs/ (Draft / Gate 1 / QA closure)
+    add_targets: list[str] = [f".backlog/{path.name}"]
     if caller_agent_id in {"architect", "ux_ui_designer"} or (
         old_status == "Gate1_Pending" and new_status in {"BE_In_Progress", "FE_In_Progress"}
     ) or (old_status == "Gate3_Pending" and new_status in {"BE_In_Progress", "FE_In_Progress", "Draft"}):
-        add_targets = [p for p in (".backlog/", "specs/") if (proj / p.rstrip("/")).exists()]
-    else:
-        add_targets = [p for p in (".backlog/",) if (proj / p.rstrip("/")).exists()]
+        if (proj / "specs").exists():
+            add_targets.append("specs/")
+        if (proj / "memory" / "index.md").exists():
+            add_targets.append("memory/index.md")
 
-    if add_targets:
-        _run_git(proj, ["add", *add_targets])
-        diff_rc, _ = _run_git(proj, ["diff", "--cached", "--quiet"])
-        if diff_rc != 0:
-            _run_git(proj, ["commit", "-m", f"chore({fm.get('id', issue_id)}): {transition}"])
+    _run_git_checked(proj, ["add", "--", *add_targets])
+    diff_rc, _ = _run_git(proj, ["diff", "--cached", "--quiet"])
+    if diff_rc != 0:
+        _run_git_checked(proj, ["commit", "-m", f"chore({fm.get('id', issue_id)}): {transition}"])
+
+    if old_status != new_status:
+        _reset_tool_call_counter(proj)
 
     if old_status in {"BE_In_QA", "FE_In_QA"} and new_status in {"Gate3_Pending", "Ready_for_Dev"}:
-        _run_git(proj, ["tag", f"certified/issue-{h}"])
+        _run_git_checked(proj, ["tag", f"certified/issue-{h}"])
 
     if _should_notify_po(new_status, fm):
-        _notify_po(fm.get("id", issue_id), new_status, summary or f"Transitioned {transition}")
+        note = summary or (blocking_notes if blocking_notes and blocking_notes != "None" else f"Transitioned {transition}")
+        _notify_po(fm.get("id", issue_id), new_status, note)
 
     return json.dumps({"status": "ok", "transition": transition, "issue": fm})
 
@@ -419,6 +542,7 @@ def record_system_retry(
     _write_issue(path, fm, body)
     if nxt >= 3 and fm.get("status") != "Paused_System_Error":
         return set_issue_status("system", issue_id, "Paused_System_Error", reason, reason, project_root=project_root)
+    _commit_issue_file(proj, path, caller_agent_id, fm.get("id", issue_id), f"system_retry {fm['system_retries']}")
     return json.dumps({"status": "ok", "system_retries": fm["system_retries"], "paused": False})
 
 

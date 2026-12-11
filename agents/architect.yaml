@@ -1,6 +1,7 @@
 id: architect
 name: "Architect & Tech Lead"
 tier: "tier_1"
+main_agent: true
 preconditions:
   - "Draft"
   - "Gate1_Pending"

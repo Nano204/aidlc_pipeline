@@ -7,7 +7,7 @@ const path = require("path");
 const { Server } = require("@modelcontextprotocol/sdk/server/index.js");
 const { StdioServerTransport } = require("@modelcontextprotocol/sdk/server/stdio.js");
 const { CallToolRequestSchema, ListToolsRequestSchema } = require("@modelcontextprotocol/sdk/types.js");
-const { FACTORY_ROOT, loadAgentPolicy, resolveProjectRoot } = require("../policy-loader");
+const { FACTORY_ROOT, loadAgentPolicy, resolveProjectRoot, trackToolCall } = require("../policy-loader");
 
 function collectDotEnvSecrets(projectRoot) {
   const secrets = [];
@@ -36,7 +36,7 @@ function redactSecrets(text, secretValues = []) {
   return out;
 }
 
-function buildSanitizedEnv(projectRoot) {
+function buildSanitizedEnv(projectRoot, activeLayer = null) {
   const allowKeys = (process.env.SHELL_ENV_ALLOWLIST || "PATH,HOME,DOCKER_HOST")
     .split(",")
     .map((k) => k.trim())
@@ -45,7 +45,13 @@ function buildSanitizedEnv(projectRoot) {
   for (const k of allowKeys) {
     if (process.env[k] !== undefined) env[k] = process.env[k];
   }
-  for (const layer of ["backend", "frontend"]) {
+  const nodeBinDir = path.dirname(process.execPath);
+  const currentPath = env.PATH || "";
+  if (nodeBinDir && !currentPath.split(path.delimiter).includes(nodeBinDir)) {
+    env.PATH = currentPath ? `${nodeBinDir}${path.delimiter}${currentPath}` : nodeBinDir;
+  }
+  const layers = activeLayer === "frontend" ? ["frontend", "backend"] : ["backend", "frontend"];
+  for (const layer of layers) {
     const ex = path.join(projectRoot, layer, ".env.example");
     if (fs.existsSync(ex)) {
       const lines = fs.readFileSync(ex, "utf-8").split(/\r?\n/);
@@ -59,6 +65,13 @@ function buildSanitizedEnv(projectRoot) {
     }
   }
   return env;
+}
+
+function isTestCommand(command, args) {
+  const base = path.basename(command);
+  if (["vitest", "jest", "pytest", "playwright"].includes(base)) return true;
+  const full = [base, ...args.map(String)].join(" ");
+  return /\b(vitest|jest|pytest|playwright)\b|\b(npm|pnpm|yarn)\s+(run\s+)?test\b|\b(go|cargo)\s+test\b/.test(full);
 }
 
 function matchesDeniedCommand(command, args, denyList) {
@@ -111,13 +124,17 @@ function runCommandScoped({ caller_agent_id, command, args = [], cwd, project_ro
     if (fs.existsSync(factoryScript)) execCmd = factoryScript;
   }
 
-  const env = buildSanitizedEnv(root);
+  const relToRoot = path.relative(root, targetCwd).replace(/\\/g, "/");
+  const activeLayer = relToRoot.startsWith("frontend") ? "frontend" : relToRoot.startsWith("backend") ? "backend" : null;
+  const env = buildSanitizedEnv(root, activeLayer);
   const dotEnvSecrets = collectDotEnvSecrets(root);
 
   try {
     const stdout = execFileSync(execCmd, args, { cwd: targetCwd, env, encoding: "utf-8" });
+    trackToolCall(root, caller_agent_id, { reset: isTestCommand(command, args) });
     return { exit_code: 0, stdout: redactSecrets(stdout, dotEnvSecrets), stderr: "" };
   } catch (err) {
+    trackToolCall(root, caller_agent_id);
     return {
       exit_code: err.status || 1,
       stdout: redactSecrets(err.stdout || "", dotEnvSecrets),
