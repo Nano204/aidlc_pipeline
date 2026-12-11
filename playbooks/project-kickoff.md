@@ -14,7 +14,8 @@
 3. Initialize `${PROJECT}/memory/index.md` with the closed domain catalog (e.g., `auth`, `billing`, `design-system`, `infra`, `core`).
 4. Initialize `${PROJECT}/.backlog/` and create initial atomic issues (`issue-{hash}.md`) using `issue-planner` (max 1–2 endpoints or 1 functional view per issue; boilerplate setup scheduled as first atomic issues for `backend_dev` / `frontend_dev`).
 5. Coordinate with `ux_ui_designer` to create `${PROJECT}/specs/tokens.css`.
-6. Delegate to `devops` via `INIT_PROJECT_INFRA` (`init-project-infra` playbook) to initialize the `${PROJECT}` Git monorepo, `.gitignore`, `.aiignore`, `.env.example` templates, and the CI/CD pipeline + Dev deployment configuration so Stage 7 (`Ready_for_Dev -> Deployed_Dev`) can deploy the project.
+6. Delegate to `devops` via `INIT_PROJECT_INFRA` (`init-project-infra` playbook) to initialize the `${PROJECT}` Git monorepo, `.gitignore`, `.aiignore`, `.env.example` templates, and the CI/CD pipeline + Dev deployment configuration + `${PROJECT}/docs/deployment-setup.md` for the user's chosen repository provider and deployment topology.
+7. Write `${PROJECT}/.backlog/project.yaml` (`git_provider`, `deploy_target`, `deploy_topology`, `online_setup_ready: false`), present `${PROJECT}/docs/deployment-setup.md` to the user, walk them through configuring their remote repo and provider secrets/tokens, and flip `online_setup_ready: true` once confirmed.
 
 ## Handoff Emission (`action_type`)
 * `INIT_PROJECT_INFRA` (`architect -> devops`)

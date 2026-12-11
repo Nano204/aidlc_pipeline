@@ -16,7 +16,7 @@ playbooks:
   - "release-deploy"
 permissions:
   filesystem:
-    rw: ["**/docker-compose*.yml", "**/Dockerfile*", ".github/**", ".gitignore", ".aiignore", "**/.env.example", "**/.gitkeep"]
+    rw: ["**/docker-compose*.yml", "**/Dockerfile*", ".github/**", ".gitlab-ci.yml", "bitbucket-pipelines.yml", ".gitea/**", "docs/deployment-setup.md", "vercel.json", "railway.json", "render.yaml", "fly.toml", ".gitignore", ".aiignore", "**/.env.example", "**/.gitkeep"]
     ro: ["specs/**", "memory/**", "frontend/**", "backend/**", "tests/**", ".backlog/**"]
     deny: ["frontend/src/**", "backend/src/**", "**/.env", "**/.env.*", "!**/.env.example"]
     state_rw_overrides: {}
