@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AIDLC v3 — Section 4.1: Organization Chart &amp; Tier Matrix</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --border: #cbd5e1;
+      --text: #0f172a;
+      --muted: #475569;
+      --t1: #4f46e5;
+      --t1-soft: #eef2ff;
+      --t2: #0284c7;
+      --t2-soft: #f0f9ff;
+      --t3: #0d9488;
+      --t3-soft: #f0fdfa;
+      --po: #b45309;
+      --po-soft: #fffbeb;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding: 2rem 1.25rem;
+    }
+    .container { max-width: 1120px; margin: 0 auto; }
+    header {
+      margin-bottom: 2rem;
+      border-bottom: 2px solid var(--border);
+      padding-bottom: 1rem;
+    }
+    header .eyebrow {
+      font-size: 0.78rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--t1);
+    }
+    header h1 { font-size: 1.65rem; margin-top: 0.2rem; }
+    header p { color: var(--muted); font-size: 0.95rem; margin-top: 0.35rem; }
+    header code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      background: #e2e8f0;
+      padding: 0.05rem 0.35rem;
+      border-radius: 4px;
+    }
+
+    h2 { font-size: 1.15rem; margin: 2rem 0 1rem; }
+
+    /* Org Chart */
+    .org {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 1rem;
+    }
+    .connector {
+      width: 2px;
+      height: 18px;
+      background: var(--border);
+    }
+    .node-box {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 0.75rem 1rem;
+      text-align: center;
+      min-width: 200px;
+    }
+    .node-box.po {
+      background: var(--po-soft);
+      border: 2px solid #f59e0b;
+      max-width: 460px;
+    }
+    .node-box.t1 { border-top: 4px solid var(--t1); }
+    .node-box.t2 { border-top: 4px solid var(--t2); }
+    .node-box.t3 { border-top: 4px solid var(--t3); }
+
+    .node-title { font-weight: 700; font-size: 0.92rem; }
+    .node-meta { font-size: 0.78rem; color: var(--muted); margin-top: 0.15rem; }
+    .node-meta code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      background: #f1f5f9;
+      color: var(--text);
+      padding: 0.05rem 0.35rem;
+      border-radius: 4px;
+    }
+
+    .tier-badge {
+      display: inline-block;
+      font-size: 0.7rem;
+      font-weight: 700;
+      padding: 0.1rem 0.45rem;
+      border-radius: 999px;
+      margin-top: 0.35rem;
+    }
+    .badge-t1 { background: var(--t1-soft); color: var(--t1); }
+    .badge-t2 { background: var(--t2-soft); color: var(--t2); }
+    .badge-t3 { background: var(--t3-soft); color: var(--t3); }
+
+    .think-pill {
+      display: inline-block;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.75rem;
+      font-weight: 600;
+      padding: 0.1rem 0.45rem;
+      border-radius: 5px;
+      background: #f1f5f9;
+      border: 1px solid #cbd5e1;
+      color: var(--text);
+    }
+
+    .org-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
+      gap: 0.85rem;
+      width: 100%;
+    }
+    .qa-cluster {
+      width: 100%;
+      background: #f1f5f9;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1rem;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.85rem;
+    }
+    .qa-cluster-label {
+      font-size: 0.76rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+    }
+
+    /* Table */
+    .table-wrap {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow-x: auto;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.86rem;
+      text-align: left;
+    }
+    th, td {
+      padding: 0.75rem 0.9rem;
+      border-bottom: 1px solid #e2e8f0;
+      vertical-align: top;
+    }
+    th {
+      background: #f1f5f9;
+      font-weight: 700;
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+    }
+    tr:last-child td { border-bottom: none; }
+    td code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.8rem;
+      background: #f1f5f9;
+      padding: 0.1rem 0.35rem;
+      border-radius: 4px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="eyebrow">AIDLC Architecture v3 &bull; Section 4.1</div>
+      <h1>Organization Chart &amp; Capability Tier Matrix</h1>
+      <p>Decouples agent roles from commercial model names by resolving each canonical ID's <code>primary</code> model, <code>fallback</code> model, and <code>thinking_level</code> centrally from <code>aidlc-root/tiers.yaml</code>.</p>
+    </header>
+
+    <h2>1. Organization Chart</h2>
+    <div class="org">
+      <div class="node-box po">
+        <div class="node-title">&#x1F464; Product Owner (Human)</div>
+        <div class="node-meta">Notified via <code>notify-po.sh</code> on human gates &amp; circuit breakers &bull; Acts via <code>aidlc-state</code> CLI</div>
+      </div>
+
+      <div class="connector"></div>
+
+      <div class="node-box t1" style="min-width: 280px;">
+        <div class="node-title">&#x1F9E0; Architect &amp; Tech Lead</div>
+        <div class="node-meta"><code>architect</code></div>
+        <span class="tier-badge badge-t1">tier_1 &bull; thinking: high</span>
+      </div>
+
+      <div class="connector"></div>
+
+      <div class="org-row">
+        <div class="node-box t2">
+          <div class="node-title">&#x1F3A8; UX/UI Designer</div>
+          <div class="node-meta"><code>ux_ui_designer</code></div>
+          <span class="tier-badge badge-t2">tier_2 &bull; thinking: medium</span>
+        </div>
+        <div class="node-box t2">
+          <div class="node-title">&#x2699;&#xFE0F; Backend &amp; DB Dev</div>
+          <div class="node-meta"><code>backend_dev</code></div>
+          <span class="tier-badge badge-t2">tier_2 &bull; thinking: medium</span>
+        </div>
+        <div class="node-box t2">
+          <div class="node-title">&#x1F4BB; Frontend Dev</div>
+          <div class="node-meta"><code>frontend_dev</code></div>
+          <span class="tier-badge badge-t2">tier_2 &bull; thinking: medium</span>
+        </div>
+        <div class="node-box t3">
+          <div class="node-title">&#x1F4DD; Scribe</div>
+          <div class="node-meta"><code>scribe</code></div>
+          <span class="tier-badge badge-t3">tier_3 &bull; thinking: low</span>
+        </div>
+        <div class="node-box t2">
+          <div class="node-title">&#x1F433; DevOps</div>
+          <div class="node-meta"><code>devops</code></div>
+          <span class="tier-badge badge-t2">tier_2 &bull; thinking: medium</span>
+        </div>
+      </div>
+
+      <div class="connector"></div>
+
+      <div class="qa-cluster">
+        <div class="qa-cluster-label">Quality Assurance Cell (Governs BE_In_QA &amp; FE_In_QA)</div>
+        <div class="node-box t1" style="min-width: 260px;">
+          <div class="node-title">&#x1F3AF; QA Lead</div>
+          <div class="node-meta"><code>qa_lead</code></div>
+          <span class="tier-badge badge-t1">tier_1 &bull; thinking: high</span>
+        </div>
+        <div class="org-row">
+          <div class="node-box t2">
+            <div class="node-title">&#x1F916; QA Automation</div>
+            <div class="node-meta"><code>qa_automation</code></div>
+            <span class="tier-badge badge-t2">tier_2 &bull; thinking: medium</span>
+          </div>
+          <div class="node-box t2">
+            <div class="node-title">&#x1F575;&#xFE0F; QA Manual</div>
+            <div class="node-meta"><code>qa_manual</code></div>
+            <span class="tier-badge badge-t2">tier_2_multimodal &bull; medium</span>
+          </div>
+          <div class="node-box t1">
+            <div class="node-title">&#x1F512; QA Security</div>
+            <div class="node-meta"><code>qa_security</code></div>
+            <span class="tier-badge badge-t1">tier_1 &bull; thinking: high</span>
+          </div>
+          <div class="node-box t2">
+            <div class="node-title">&#x1F504; QA Regression</div>
+            <div class="node-meta"><code>qa_regression</code></div>
+            <span class="tier-badge badge-t2">tier_2 &bull; thinking: medium</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <h2>2. Summary Matrix of Agents, Tiers &amp; Thinking Levels (<code>tiers.yaml</code>)</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Agent Role</th>
+            <th>Canonical ID</th>
+            <th>Tier Key</th>
+            <th>Thinking Level</th>
+            <th>Capability Profile</th>
+            <th>Core Responsibility</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>&#x1F9E0; Architect &amp; Tech Lead</strong></td>
+            <td><code>architect</code></td>
+            <td><span class="tier-badge badge-t1">tier_1</span></td>
+            <td><span class="think-pill">high</span></td>
+            <td>Deep reasoning &amp; wide context</td>
+            <td>Designs plans, DB schemas, and <code>specs/</code> contracts; resolves QA circuit breakers (<code>Blocked_Circuit_Breaker &rarr; Draft</code>).</td>
+          </tr>
+          <tr>
+            <td><strong>&#x1F3AF; QA Lead</strong></td>
+            <td><code>qa_lead</code></td>
+            <td><span class="tier-badge badge-t1">tier_1</span></td>
+            <td><span class="think-pill">high</span></td>
+            <td>Analytical reasoning &amp; orchestration</td>
+            <td>Manages Docker Compose lifecycle (<code>qa-env-up/down.sh</code>), orchestrates BE/FE QA funnels, enforces 2-attempt Circuit Breaker, and triggers <code>scribe</code>.</td>
+          </tr>
+          <tr>
+            <td><strong>&#x1F512; QA Security</strong></td>
+            <td><code>qa_security</code></td>
+            <td><span class="tier-badge badge-t1">tier_1</span></td>
+            <td><span class="think-pill">high</span></td>
+            <td>Security analysis &amp; risk triage</td>
+            <td>Audits OWASP rules, <code>401</code> tests, XSS, dependencies, and client secrets across <code>BE_In_QA</code> &amp; <code>FE_In_QA</code>; triggers immediate Circuit Breaker on High Risk.</td>
+          </tr>
+          <tr>
+            <td><strong>&#x1F3A8; UX/UI Designer</strong></td>
+            <td><code>ux_ui_designer</code></td>
+            <td><span class="tier-badge badge-t2">tier_2</span></td>
+            <td><span class="think-pill">medium</span></td>
+            <td>Visual generation &amp; prototyping</td>
+            <td>Maintains <code>specs/tokens.css</code> and builds pure HTML+CSS mockups (<code>specs/mockups/issue-{hash}.html</code>) for Gate 1 review.</td>
+          </tr>
+          <tr>
+            <td><strong>&#x2699;&#xFE0F; Backend &amp; DB Dev</strong></td>
+            <td><code>backend_dev</code></td>
+            <td><span class="tier-badge badge-t2">tier_2</span></td>
+            <td><span class="think-pill">medium</span></td>
+            <td>Business logic &amp; persistence</td>
+            <td>Implements services, APIs, deterministic DB migrations (<code>specs/db-schema.md</code>), and base BE unit tests (<code>backend/tests/unit/</code>).</td>
+          </tr>
+          <tr>
+            <td><strong>&#x1F4BB; Frontend Dev</strong></td>
+            <td><code>frontend_dev</code></td>
+            <td><span class="tier-badge badge-t2">tier_2</span></td>
+            <td><span class="think-pill">medium</span></td>
+            <td>UI &amp; client state implementation</td>
+            <td>Builds UI components using <code>tokens.css</code>, Gate 1 mockups, and the certified real BE API, plus base FE unit tests (<code>frontend/tests/unit/</code>).</td>
+          </tr>
+          <tr>
+            <td><strong>&#x1F916; QA Automation</strong></td>
+            <td><code>qa_automation</code></td>
+            <td><span class="tier-badge badge-t2">tier_2</span></td>
+            <td><span class="think-pill">medium</span></td>
+            <td>Test code generation</td>
+            <td>Runs developer unit tests, adds edge-case/regression unit tests (<code>*/tests/unit/</code>), and authors HTTP integration suites (<code>tests/api/</code>).</td>
+          </tr>
+          <tr>
+            <td><strong>&#x1F575;&#xFE0F; QA Manual</strong></td>
+            <td><code>qa_manual</code></td>
+            <td><span class="tier-badge badge-t2">tier_2_multimodal</span></td>
+            <td><span class="think-pill">medium</span></td>
+            <td>Visual comprehension &amp; browsing</td>
+            <td>Audits UI screenshots in <code>FE_In_QA</code> against <code>tokens.css</code> &amp; mockups, and records browser E2E scripts (<code>tests/e2e/</code>).</td>
+          </tr>
+          <tr>
+            <td><strong>&#x1F504; QA Regression</strong></td>
+            <td><code>qa_regression</code></td>
+            <td><span class="tier-badge badge-t2">tier_2</span></td>
+            <td><span class="think-pill">medium</span></td>
+            <td>Dependency &amp; diff analysis</td>
+            <td>Cross-references monorepo <code>git diff</code> with <strong>CodeGraph</strong> to detect implicit impacts before running targeted or full regression suites.</td>
+          </tr>
+          <tr>
+            <td><strong>&#x1F433; DevOps</strong></td>
+            <td><code>devops</code></td>
+            <td><span class="tier-badge badge-t2">tier_2</span></td>
+            <td><span class="think-pill">medium</span></td>
+            <td>Infrastructure, Git &amp; CI/CD</td>
+            <td>Bootstraps project infra (Phase 0), verifies <code>certified/issue-{hash}</code> tag &amp; <code>.env.example</code> parity, merges to <code>dev</code>, and deploys selectively to <code>Dev</code>.</td>
+          </tr>
+          <tr>
+            <td><strong>&#x1F4DD; Scribe</strong></td>
+            <td><code>scribe</code></td>
+            <td><span class="tier-badge badge-t3">tier_3</span></td>
+            <td><span class="think-pill">low</span></td>
+            <td>Synthesis &amp; technical writing</td>
+            <td>Writes <code>memory/buildlog-{hash}.md</code>, updates <code>memory/index.md</code> by domain, syncs post-QA contracts in <code>specs/</code>, and purges HTML mockups.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</body>
+</html>

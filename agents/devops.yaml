@@ -1,0 +1,39 @@
+id: devops
+name: "DevOps"
+tier: "tier_2"
+preconditions:
+  - "Ready_for_Dev"
+postconditions:
+  - "Deployed_Dev"
+skills:
+  - "docker-compose-orchestrator"
+  - "ci-cd-pipelines"
+  - "backup-and-recovery"
+  - "git-hygiene"
+playbooks:
+  - "init-project-infra"
+  - "setup-local-e2e"
+  - "release-deploy"
+permissions:
+  filesystem:
+    rw: ["docker-compose*.yml", "Dockerfile*", ".github/**", ".gitignore", ".aiignore", "**/.env.example"]
+    ro: ["specs/**", "memory/**", "frontend/**", "backend/**", "tests/**", ".backlog/**"]
+    deny: ["frontend/src/**", "backend/src/**", "**/.env", "**/.env.*", "!**/.env.example"]
+    state_rw_overrides: {}
+  shell:
+    enabled: true
+    allow_commands: ["docker", "docker-compose", "git", "npm", "npx", "vercel", "railway", "scripts/qa-env-up.sh", "scripts/qa-env-down.sh"]
+    deny_commands: ["rm -rf /"]
+    cwd_scope: "."
+  git:
+    mode: "rw_full"
+    allowed_branches: ["feat/issue-*", "dev"]
+    protected_branches: ["main"]
+    stage_globs: ["**"]
+  aidlc_state:
+    allow_read: true
+    allow_handoff: true
+    allow_progress: true
+    allowed_transitions:
+      - "Ready_for_Dev -> Deployed_Dev"
+special_tools: ["docker_compose", "dev_deploy_cli"]

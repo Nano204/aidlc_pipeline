@@ -1,0 +1,5 @@
+**/.env
+**/.env.*
+!**/.env.example
+.ver/*
+!.ver/aidlc_system_architecture_v1_0_en.md

@@ -1,0 +1,35 @@
+id: scribe
+name: "Scribe"
+tier: "tier_3"
+preconditions:
+  - "BE_In_QA"
+  - "FE_In_QA"
+postconditions:
+  - "BE_In_QA"
+  - "FE_In_QA"
+skills:
+  - "buildlog-memory-writer"
+playbooks:
+  - "qa-gate-pipeline"
+permissions:
+  filesystem:
+    rw: ["memory/buildlog-*.md", "memory/index.md", "specs/api-contracts.md", "specs/db-schema.md", "specs/mockups/issue-*.html"]
+    ro: ["specs/**", ".backlog/**", "frontend/**", "backend/**", "tests/**"]
+    deny: ["frontend/src/**", "backend/src/**", "tests/**", "**/.env", "**/.env.*", "!**/.env.example"]
+    state_rw_overrides: {}
+  shell:
+    enabled: false
+    allow_commands: []
+    deny_commands: ["*"]
+    cwd_scope: "."
+  git:
+    mode: "rw_scoped"
+    allowed_branches: ["feat/issue-*"]
+    protected_branches: ["main", "dev"]
+    stage_globs: ["memory/**", "specs/**"]
+  aidlc_state:
+    allow_read: true
+    allow_handoff: true
+    allow_progress: true
+    allowed_transitions: []
+special_tools: []

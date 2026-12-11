@@ -1,0 +1,12 @@
+handoff:
+  timestamp: "<ISO-8601>"
+  issue_id: "issue-{hash}"
+  from_agent: "<caller_agent_id>"
+  to_agent: "<receiver_agent_id_or_product_owner>"
+  action_type: "<INIT_PROJECT_INFRA|REQUEST_MOCKUP|REQUEST_GATE_APPROVAL|DISPATCH_BACKEND|DISPATCH_FRONTEND|REQUEST_CONTRACT_CHANGE|NOTIFY_QA_READY|RUN_QA_STAGE|RETURN_QA_DEFECT|ESCALATE_CIRCUIT_BREAKER|TRIGGER_DEV_DEPLOY>"
+  state_transition: "<FromState -> ToState>"
+  context_refs:
+    - "${PROJECT}/.backlog/issue-{hash}.md"
+  summary: |
+    <Concise factual summary of work completed or defect found>
+  blocking_notes: "None"

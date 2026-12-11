@@ -1,0 +1,55 @@
+{
+  "mcpServers": {
+    "filesystem": {
+      "command": "node",
+      "args": ["mcp-servers/filesystem-scoped/index.js"],
+      "env": {
+        "PROJECT_ROOT": "${PROJECT}",
+        "AGENTS_POLICY_DIR": "agents/",
+        "MCP_FS_DENY_GLOBS": "**/.env,**/.env.*,!**/.env.example,**/.git/**,**/.ver/**,!**/.ver/aidlc_system_architecture_v1_0_en.md",
+        "MCP_FS_NO_LIST_DIRS": "specs/mockups"
+      }
+    },
+    "shell": {
+      "command": "node",
+      "args": ["mcp-servers/shell-runner/index.js"],
+      "env": {
+        "PROJECT_ROOT": "${PROJECT}",
+        "AGENTS_POLICY_DIR": "agents/",
+        "STRIP_ENV_VARS": "true",
+        "SHELL_ENV_ALLOWLIST": "PATH,HOME,DOCKER_HOST",
+        "REDACT_SECRET_PATTERNS": "true"
+      }
+    },
+    "git": {
+      "command": "node",
+      "args": ["mcp-servers/git-scoped/index.js"],
+      "env": {
+        "PROJECT_ROOT": "${PROJECT}",
+        "AGENTS_POLICY_DIR": "agents/",
+        "PROTECTED_BRANCHES": "main,dev"
+      }
+    },
+    "aidlc-state": {
+      "command": "mcp-servers/.venv/bin/python",
+      "args": ["mcp-servers/aidlc-state/server.py"],
+      "env": {
+        "PROJECT_ROOT": "${PROJECT}",
+        "AGENTS_POLICY_DIR": "agents/",
+        "TIERS_CONFIG_PATH": "tiers.yaml",
+        "NOTIFY_HOOK_SCRIPT": "scripts/notify-po.sh"
+      }
+    },
+    "browser": {
+      "command": "npx",
+      "args": ["-y", "@playwright/mcp@latest", "--headless", "--isolated"]
+    },
+    "codegraph": {
+      "command": "node",
+      "args": ["mcp-servers/codegraph/index.js"],
+      "env": {
+        "PROJECT_ROOT": "${PROJECT}"
+      }
+    }
+  }
+}

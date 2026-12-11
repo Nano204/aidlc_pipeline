@@ -1,0 +1,47 @@
+id: qa_lead
+name: "QA Lead"
+tier: "tier_1"
+preconditions:
+  - "BE_In_QA"
+  - "FE_In_QA"
+postconditions:
+  - "BE_In_Progress"
+  - "FE_In_Progress"
+  - "Blocked_Circuit_Breaker"
+  - "Gate3_Pending"
+  - "Ready_for_Dev"
+skills:
+  - "backlog-gate-certifier"
+playbooks:
+  - "qa-gate-pipeline"
+permissions:
+  filesystem:
+    rw: [".backlog/issue-*.md"]
+    ro: ["specs/**", "memory/**", "frontend/**", "backend/**", "tests/**"]
+    deny: ["frontend/src/**", "backend/src/**", "**/.env", "**/.env.*", "!**/.env.example"]
+    state_rw_overrides: {}
+  shell:
+    enabled: true
+    allow_commands: ["scripts/qa-env-up.sh", "scripts/qa-env-down.sh"]
+    deny_commands: ["rm -rf /"]
+    cwd_scope: "."
+  git:
+    mode: "ro"
+    allowed_branches: []
+    protected_branches: ["main", "dev"]
+    stage_globs: []
+  aidlc_state:
+    allow_read: true
+    allow_handoff: true
+    allow_progress: true
+    allowed_transitions:
+      - "BE_In_QA -> BE_In_Progress"
+      - "BE_In_QA -> Blocked_Circuit_Breaker"
+      - "BE_In_QA -> FE_In_Progress"
+      - "BE_In_QA -> Gate3_Pending"
+      - "BE_In_QA -> Ready_for_Dev"
+      - "FE_In_QA -> FE_In_Progress"
+      - "FE_In_QA -> Blocked_Circuit_Breaker"
+      - "FE_In_QA -> Gate3_Pending"
+      - "FE_In_QA -> Ready_for_Dev"
+special_tools: ["qa_subagent_orchestrator", "scribe_orchestrator"]

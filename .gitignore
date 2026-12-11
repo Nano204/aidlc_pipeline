@@ -1,0 +1,10 @@
+.projects/*
+!.projects/.gitkeep
+**/.env
+**/.env.*
+!**/.env.example
+node_modules/
+mcp-servers/.venv/
+__pycache__/
+*.pyc
+.DS_Store

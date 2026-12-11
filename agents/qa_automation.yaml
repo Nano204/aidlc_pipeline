@@ -1,0 +1,37 @@
+id: qa_automation
+name: "QA Automation"
+tier: "tier_2"
+preconditions:
+  - "BE_In_QA"
+  - "FE_In_QA"
+postconditions:
+  - "BE_In_QA"
+  - "FE_In_QA"
+skills:
+  - "vitest-testing"
+  - "jest-testing"
+  - "playwright-api-testing"
+playbooks:
+  - "qa-gate-pipeline"
+permissions:
+  filesystem:
+    rw: ["frontend/tests/unit/**", "backend/tests/unit/**", "tests/api/**"]
+    ro: [".backlog/**", "specs/**", "frontend/**", "backend/**", "**/.env.example"]
+    deny: ["frontend/src/**", "backend/src/**", "tests/e2e/**", "**/.env", "**/.env.*", "!**/.env.example"]
+    state_rw_overrides: {}
+  shell:
+    enabled: true
+    allow_commands: ["npm", "pnpm", "yarn", "npx", "vitest", "jest", "pytest", "playwright"]
+    deny_commands: ["docker", "docker-compose", "rm -rf /"]
+    cwd_scope: "."
+  git:
+    mode: "rw_scoped"
+    allowed_branches: ["feat/issue-*"]
+    protected_branches: ["main", "dev"]
+    stage_globs: ["frontend/tests/unit/**", "backend/tests/unit/**", "tests/api/**"]
+  aidlc_state:
+    allow_read: true
+    allow_handoff: true
+    allow_progress: true
+    allowed_transitions: []
+special_tools: ["vitest", "playwright"]

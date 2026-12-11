@@ -1,0 +1,38 @@
+id: ux_ui_designer
+name: "UX/UI Designer"
+tier: "tier_2"
+preconditions:
+  - "Draft"
+postconditions:
+  - "Draft"
+skills:
+  - "design-system"
+  - "html-mockup-prototyper"
+  - "wireframing-flow"
+  - "aesthetic-guardrails"
+playbooks:
+  - "gate1-mockup"
+permissions:
+  filesystem:
+    rw: []
+    ro: ["specs/**", "memory/**", ".backlog/**"]
+    deny: ["frontend/**", "backend/**", "tests/**", "**/.env", "**/.env.*", "!**/.env.example"]
+    no_list_dirs: ["specs/mockups"]
+    state_rw_overrides:
+      Draft: ["specs/tokens.css", "specs/mockups/issue-*.html"]
+  shell:
+    enabled: false
+    allow_commands: []
+    deny_commands: ["*"]
+    cwd_scope: "."
+  git:
+    mode: "disabled"
+    allowed_branches: []
+    protected_branches: ["main", "dev"]
+    stage_globs: []
+  aidlc_state:
+    allow_read: true
+    allow_handoff: true
+    allow_progress: true
+    allowed_transitions: []
+special_tools: []

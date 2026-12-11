@@ -1,0 +1,44 @@
+id: frontend_dev
+name: "Frontend Dev"
+tier: "tier_2"
+preconditions:
+  - "FE_In_Progress"
+postconditions:
+  - "FE_Gate2_Pending"
+  - "FE_In_QA"
+  - "Draft"
+skills:
+  - "design-system"
+  - "web-design-guidelines"
+  - "angular-developer"
+  - "angular-new-app"
+  - "vercel-react-best-practices"
+  - "vercel-composition-patterns"
+  - "next-dev-loop"
+playbooks:
+  - "frontend-build"
+permissions:
+  filesystem:
+    rw: ["frontend/**"]
+    ro: ["specs/**", "memory/**", ".backlog/**", "frontend/.env.example"]
+    deny: ["backend/**", "specs/** (W)", "**/.env", "**/.env.*", "!**/.env.example", "**/.env.example (W)"]
+    state_rw_overrides: {}
+  shell:
+    enabled: true
+    allow_commands: ["npm", "pnpm", "yarn", "npx", "ng", "next", "vitest"]
+    deny_commands: ["docker", "docker-compose", "rm -rf /"]
+    cwd_scope: "frontend"
+  git:
+    mode: "rw_scoped"
+    allowed_branches: ["feat/issue-*"]
+    protected_branches: ["main", "dev"]
+    stage_globs: ["frontend/**"]
+  aidlc_state:
+    allow_read: true
+    allow_handoff: true
+    allow_progress: true
+    allowed_transitions:
+      - "FE_In_Progress -> FE_Gate2_Pending"
+      - "FE_In_Progress -> FE_In_QA"
+      - "FE_In_Progress -> Draft"
+special_tools: []

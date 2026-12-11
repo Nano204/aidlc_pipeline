@@ -1,0 +1,48 @@
+id: architect
+name: "Architect & Tech Lead"
+tier: "tier_1"
+preconditions:
+  - "Draft"
+  - "Gate1_Pending"
+  - "Blocked_Circuit_Breaker"
+postconditions:
+  - "Gate1_Pending"
+  - "BE_In_Progress"
+  - "FE_In_Progress"
+  - "Draft"
+skills:
+  - "discovery-interviewer"
+  - "repo-analyzer"
+  - "issue-planner"
+  - "spec-auditor"
+playbooks:
+  - "project-kickoff"
+  - "onboard-existing-project"
+  - "dispatch-issue"
+permissions:
+  filesystem:
+    rw: [".backlog/**", "memory/index.md"]
+    ro: ["frontend/**", "backend/**", "tests/**", "memory/buildlog-*", "**/.env.example", "specs/**", "package.json", "pyproject.toml", "docker-compose*.yml", "README.md"]
+    deny: ["frontend/src/** (W)", "backend/src/** (W)", "**/.env", "**/.env.*", "!**/.env.example"]
+    state_rw_overrides:
+      Draft: ["specs/**"]
+  shell:
+    enabled: false
+    allow_commands: []
+    deny_commands: ["*"]
+    cwd_scope: "."
+  git:
+    mode: "ro"
+    allowed_branches: []
+    protected_branches: ["main", "dev"]
+    stage_globs: []
+  aidlc_state:
+    allow_read: true
+    allow_handoff: true
+    allow_progress: true
+    allowed_transitions:
+      - "Draft -> Gate1_Pending"
+      - "Gate1_Pending -> BE_In_Progress"
+      - "Gate1_Pending -> FE_In_Progress"
+      - "Blocked_Circuit_Breaker -> Draft"
+special_tools: ["architect_orchestrator"]

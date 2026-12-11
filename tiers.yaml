@@ -1,0 +1,43 @@
+version: "1.0"
+
+tiers:
+  tier_1:
+    description: "Deep architectural reasoning, security triage, and QA orchestration"
+    roles: ["architect", "qa_lead", "qa_security"]
+    primary:
+      model: "Gemini 4 Hydrogen"
+      thinking_level: "high"
+    fallback:
+      model: "Gemini 4 Hydrogen"
+      thinking_level: "high"
+
+  tier_2:
+    description: "Deterministic code/test implementation, regression diffing, and DevOps"
+    roles: ["ux_ui_designer", "backend_dev", "frontend_dev", "qa_automation", "qa_regression", "devops"]
+    primary:
+      model: "Gemini 4 Hydrogen"
+      thinking_level: "medium"
+    fallback:
+      model: "Gemini 4 Hydrogen"
+      thinking_level: "medium"
+
+  tier_2_multimodal:
+    description: "Visual UI auditing against tokens.css/mockups and browser E2E"
+    roles: ["qa_manual"]
+    multimodal: true
+    primary:
+      model: "Gemini 4 Hydrogen"
+      thinking_level: "medium"
+    fallback:
+      model: "Gemini 4 Hydrogen"
+      thinking_level: "medium"
+
+  tier_3:
+    description: "Fast synthesis, buildlog generation, and index updates"
+    roles: ["scribe"]
+    primary:
+      model: "Gemini 4 Hydrogen"
+      thinking_level: "low"
+    fallback:
+      model: "Gemini 4 Hydrogen"
+      thinking_level: "low"

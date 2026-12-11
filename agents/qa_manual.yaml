@@ -1,0 +1,34 @@
+id: qa_manual
+name: "QA Manual"
+tier: "tier_2_multimodal"
+preconditions:
+  - "FE_In_QA"
+postconditions:
+  - "FE_In_QA"
+skills:
+  - "browser-use"
+  - "playwright-browser"
+playbooks:
+  - "e2e-exploration-loop"
+permissions:
+  filesystem:
+    rw: ["tests/e2e/**"]
+    ro: ["specs/**", ".backlog/**", "frontend/**"]
+    deny: ["frontend/src/**", "backend/**", "**/.env", "**/.env.*", "!**/.env.example"]
+    state_rw_overrides: {}
+  shell:
+    enabled: true
+    allow_commands: ["npx", "playwright", "npm"]
+    deny_commands: ["docker", "docker-compose", "rm -rf /"]
+    cwd_scope: "."
+  git:
+    mode: "rw_scoped"
+    allowed_branches: ["feat/issue-*"]
+    protected_branches: ["main", "dev"]
+    stage_globs: ["tests/e2e/**"]
+  aidlc_state:
+    allow_read: true
+    allow_handoff: true
+    allow_progress: true
+    allowed_transitions: []
+special_tools: ["browser"]

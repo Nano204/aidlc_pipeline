@@ -1,0 +1,35 @@
+id: qa_security
+name: "QA Security"
+tier: "tier_1"
+preconditions:
+  - "BE_In_QA"
+  - "FE_In_QA"
+postconditions:
+  - "BE_In_QA"
+  - "FE_In_QA"
+skills:
+  - "owasp-security-auditor"
+playbooks:
+  - "security-triage-protocol"
+permissions:
+  filesystem:
+    rw: []
+    ro: ["frontend/**", "backend/**", "specs/api-contracts.md", "**/.env.example", ".backlog/**"]
+    deny: ["frontend/** (W)", "backend/** (W)", "specs/** (W)", "tests/** (W)", "**/.env", "**/.env.*", "!**/.env.example"]
+    state_rw_overrides: {}
+  shell:
+    enabled: true
+    allow_commands: ["npm", "pnpm", "pip-audit", "semgrep", "npx"]
+    deny_commands: ["docker", "docker-compose", "rm -rf /"]
+    cwd_scope: "."
+  git:
+    mode: "ro"
+    allowed_branches: []
+    protected_branches: ["main", "dev"]
+    stage_globs: []
+  aidlc_state:
+    allow_read: true
+    allow_handoff: true
+    allow_progress: true
+    allowed_transitions: []
+special_tools: ["semgrep", "npm_audit", "pip_audit"]

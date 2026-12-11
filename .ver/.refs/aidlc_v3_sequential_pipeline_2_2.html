@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AIDLC v3 — Section 2.2: 7-Stage Sequential Pipeline &amp; Scope Shortcuts</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --border: #cbd5e1;
+      --text: #0f172a;
+      --muted: #475569;
+      --accent: #2563eb;
+      --accent-soft: #eff6ff;
+      --gate: #d97706;
+      --gate-soft: #fffbeb;
+      --qa: #059669;
+      --qa-soft: #ecfdf5;
+      --danger: #dc2626;
+      --danger-soft: #fef2f2;
+      --purple: #7c3aed;
+      --purple-soft: #f5f3ff;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding: 2rem 1.25rem;
+    }
+    .container { max-width: 1120px; margin: 0 auto; }
+    header {
+      margin-bottom: 2rem;
+      border-bottom: 2px solid var(--border);
+      padding-bottom: 1rem;
+    }
+    header .eyebrow {
+      font-size: 0.78rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--accent);
+    }
+    header h1 { font-size: 1.65rem; margin-top: 0.2rem; }
+    header p { color: var(--muted); font-size: 0.95rem; margin-top: 0.35rem; }
+
+    h2 {
+      font-size: 1.15rem;
+      margin: 2rem 0 1rem;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    /* Pipeline Grid */
+    .pipeline {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 1rem;
+    }
+    .stage-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1rem 1.1rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.55rem;
+      position: relative;
+    }
+    .stage-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    .stage-num {
+      font-size: 0.75rem;
+      font-weight: 700;
+      padding: 0.15rem 0.55rem;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+    .stage-card.qa .stage-num { background: var(--qa-soft); color: var(--qa); }
+    .stage-card.docs .stage-num { background: var(--purple-soft); color: var(--purple); }
+    .state-pill {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.72rem;
+      background: #f1f5f9;
+      color: var(--muted);
+      padding: 0.15rem 0.45rem;
+      border-radius: 5px;
+      border: 1px solid #e2e8f0;
+    }
+    .stage-title { font-weight: 700; font-size: 1rem; }
+    .stage-owner { font-size: 0.82rem; color: var(--muted); }
+    .stage-owner code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      color: var(--text);
+      background: #f1f5f9;
+      padding: 0.05rem 0.35rem;
+      border-radius: 4px;
+    }
+    .stage-body { font-size: 0.85rem; color: #334155; }
+    .gate-badge {
+      margin-top: auto;
+      background: var(--gate-soft);
+      border: 1px solid #fcd34d;
+      color: #92400e;
+      border-radius: 6px;
+      padding: 0.45rem 0.65rem;
+      font-size: 0.8rem;
+      font-weight: 600;
+    }
+    .loop-note {
+      font-size: 0.78rem;
+      color: var(--danger);
+      background: var(--danger-soft);
+      border: 1px solid #fecaca;
+      border-radius: 6px;
+      padding: 0.4rem 0.6rem;
+    }
+
+    /* Exception & Prod Strip */
+    .footer-flow {
+      margin-top: 1.25rem;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 0.85rem;
+    }
+    .strip-box {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.85rem 1rem;
+      font-size: 0.84rem;
+    }
+    .strip-box.prod { border-left: 4px solid var(--text); }
+    .strip-box.cb { border-left: 4px solid var(--danger); }
+    .strip-box.sys { border-left: 4px solid var(--gate); }
+    .strip-box strong { display: block; margin-bottom: 0.2rem; }
+
+    /* Scope Shortcuts */
+    .shortcuts {
+      display: flex;
+      flex-direction: column;
+      gap: 0.85rem;
+    }
+    .shortcut-row {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 0.95rem 1.1rem;
+    }
+    .shortcut-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      margin-bottom: 0.65rem;
+    }
+    .scope-tag {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.82rem;
+      font-weight: 700;
+      background: #0f172a;
+      color: #ffffff;
+      padding: 0.2rem 0.6rem;
+      border-radius: 6px;
+    }
+    .scope-desc { font-size: 0.84rem; color: var(--muted); }
+    .track {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.4rem;
+    }
+    .node {
+      font-size: 0.78rem;
+      font-weight: 600;
+      padding: 0.3rem 0.6rem;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: #f8fafc;
+    }
+    .node.active { background: var(--accent-soft); border-color: #93c5fd; color: #1e40af; }
+    .node.qa { background: var(--qa-soft); border-color: #6ee7b7; color: #065f46; }
+    .node.gate { background: var(--gate-soft); border-color: #fcd34d; color: #92400e; }
+    .node.skip {
+      background: #f1f5f9;
+      border-style: dashed;
+      color: #94a3b8;
+      text-decoration: line-through;
+    }
+    .arrow { color: #94a3b8; font-weight: 700; font-size: 0.85rem; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="eyebrow">AIDLC Architecture v3 &bull; Section 2.2</div>
+      <h1>7-Stage Sequential Pipeline &amp; Scope Shortcuts</h1>
+      <p>Deterministic single-branch execution (<code>feat/issue-{hash}</code>) eliminating layer race conditions and ensuring UI builds only against QA-certified APIs.</p>
+    </header>
+
+    <h2>1. 7-Stage Sequential Lifecycle</h2>
+    <div class="pipeline">
+      <div class="stage-card">
+        <div class="stage-header">
+          <span class="stage-num">STAGE 1</span>
+          <span class="state-pill">Draft &rarr; Gate1_Pending</span>
+        </div>
+        <div class="stage-title">Spec, Plan &amp; UX Mockup</div>
+        <div class="stage-owner">Owner: <code>architect</code> + <code>ux_ui_designer</code></div>
+        <div class="stage-body">Defines plan, <code>db-schema.md</code>, <code>api-contracts.md</code>, and ephemeral HTML+CSS mockup (if UI impacted).</div>
+        <div class="gate-badge">&#x1F6A6; GATE 1: Plan + Mockup &rarr; Hook creates/checks out <code>feat/issue-{hash}</code></div>
+      </div>
+
+      <div class="stage-card">
+        <div class="stage-header">
+          <span class="stage-num">STAGE 2</span>
+          <span class="state-pill">BE_In_Progress</span>
+        </div>
+        <div class="stage-title">Build Backend</div>
+        <div class="stage-owner">Owner: <code>backend_dev</code> (<code>specs/</code> RO)</div>
+        <div class="stage-body">Implements services, DB migrations, and base unit tests (<code>backend/tests/unit/</code>). Scoped commit: <code>backend/**</code>.</div>
+        <div class="gate-badge">&#x1F6A6; GATE 2 (BE): Initial delivery only in <code>Guided</code> mode</div>
+      </div>
+
+      <div class="stage-card qa">
+        <div class="stage-header">
+          <span class="stage-num">STAGE 3</span>
+          <span class="state-pill">BE_In_QA</span>
+        </div>
+        <div class="stage-title">QA Backend Funnel</div>
+        <div class="stage-owner">Owner: <code>qa_lead</code></div>
+        <div class="stage-body"><code>qa-env-up.sh</code> &rarr; <code>qa_automation</code> (unit + <code>tests/api/</code>) &rarr; <code>qa_security</code> (OWASP) &rarr; <code>qa_regression</code> &rarr; <code>qa-env-down.sh</code>.</div>
+        <div class="loop-note">Fail &lt; 2/2 &rarr; Stage 2 &bull; 2/2 or High Risk &rarr; <code>Blocked_Circuit_Breaker</code></div>
+      </div>
+
+      <div class="stage-card">
+        <div class="stage-header">
+          <span class="stage-num">STAGE 4</span>
+          <span class="state-pill">FE_In_Progress</span>
+        </div>
+        <div class="stage-title">Build Frontend</div>
+        <div class="stage-owner">Owner: <code>frontend_dev</code> (<code>specs/</code> RO)</div>
+        <div class="stage-body">Builds UI using <code>tokens.css</code>, Gate 1 mockup, and certified real BE API + base unit tests (<code>frontend/tests/unit/</code>).</div>
+        <div class="gate-badge">&#x1F6A6; GATE 2 (FE): Initial delivery only in <code>Guided</code> mode</div>
+      </div>
+
+      <div class="stage-card qa">
+        <div class="stage-header">
+          <span class="stage-num">STAGE 5</span>
+          <span class="state-pill">FE_In_QA</span>
+        </div>
+        <div class="stage-title">QA Frontend Funnel</div>
+        <div class="stage-owner">Owner: <code>qa_lead</code></div>
+        <div class="stage-body"><code>qa-env-up.sh</code> &rarr; <code>qa_automation</code> &rarr; <code>qa_manual</code> (visual + <code>tests/e2e/</code>) &rarr; <code>qa_security</code> &rarr; <code>qa_regression</code> &rarr; <code>qa-env-down.sh</code>.</div>
+        <div class="loop-note">Fail &lt; 2/2 &rarr; Stage 4 &bull; 2/2 or High Risk &rarr; <code>Blocked_Circuit_Breaker</code></div>
+      </div>
+
+      <div class="stage-card docs">
+        <div class="stage-header">
+          <span class="stage-num">STAGE 6</span>
+          <span class="state-pill">Gate3_Pending / Ready</span>
+        </div>
+        <div class="stage-title">Evidence, Memory &amp; Cleanup</div>
+        <div class="stage-owner">Owner: <code>scribe</code> (via <code>qa_lead</code>, all modes)</div>
+        <div class="stage-body">Writes <code>buildlog-{hash}.md</code>, updates <code>memory/index.md</code>, syncs <code>specs/</code>, purges HTML mockup, and tags <code>certified/issue-{hash}</code>.</div>
+        <div class="gate-badge">&#x1F6A6; GATE 3: QA Report + Buildlog (Human in <code>Normal</code>/<code>Guided</code>)</div>
+      </div>
+
+      <div class="stage-card">
+        <div class="stage-header">
+          <span class="stage-num">STAGE 7</span>
+          <span class="state-pill">Deployed_Dev</span>
+        </div>
+        <div class="stage-title">Deploy to Dev</div>
+        <div class="stage-owner">Owner: <code>devops</code> (<code>release-deploy</code>)</div>
+        <div class="stage-body">Verifies <code>certified/issue-{hash}</code> tag &amp; <code>.env.example</code> parity, merges into <code>dev</code>, deletes feature branch, deploys <code>changed_layers</code>.</div>
+        <div class="gate-badge">&#x2705; End of AI Automation (<code>Deployed_Dev</code>)</div>
+      </div>
+    </div>
+
+    <div class="footer-flow">
+      <div class="strip-box prod">
+        <strong>&#x1F680; Production Promotion (Out of AI Scope)</strong>
+        Human-triggered promotion or image upgrade directly on the cloud platform (e.g., Vercel, Render, Railway) after <code>Deployed_Dev</code>.
+      </div>
+      <div class="strip-box cb">
+        <strong>&#x1F6D1; Quality &amp; Contract Re-entry (<code>Draft</code>)</strong>
+        <code>Blocked_Circuit_Breaker</code> or <code>REQUEST_CONTRACT_CHANGE</code> returns the issue to <code>Draft</code> with <code>requires_human_gate1: true</code> (overriding <code>Turbo</code>).
+      </div>
+      <div class="strip-box sys">
+        <strong>&#x26A0;&#xFE0F; Technical Circuit Breaker (<code>Paused_System_Error</code>)</strong>
+        Triggered from any active state when <code>system_retries == 3/3</code> (infra/LLM errors or &gt;15 consecutive tool calls). Resumes to <code>previous_status</code> via PO.
+      </div>
+    </div>
+
+    <h2>2. Execution Shortcuts by <code>scope</code></h2>
+    <div class="shortcuts">
+      <div class="shortcut-row">
+        <div class="shortcut-head">
+          <span class="scope-tag">scope: fullstack</span>
+          <span class="scope-desc">Full 7-stage cycle for end-to-end features requiring both API/DB and UI changes.</span>
+        </div>
+        <div class="track">
+          <span class="node active">1. Plan + UX</span><span class="arrow">&rarr;</span>
+          <span class="node gate">Gate 1</span><span class="arrow">&rarr;</span>
+          <span class="node active">2. Build BE</span><span class="arrow">&rarr;</span>
+          <span class="node qa">3. QA BE</span><span class="arrow">&rarr;</span>
+          <span class="node active">4. Build FE</span><span class="arrow">&rarr;</span>
+          <span class="node qa">5. QA FE</span><span class="arrow">&rarr;</span>
+          <span class="node active">6. Scribe</span><span class="arrow">&rarr;</span>
+          <span class="node gate">Gate 3</span><span class="arrow">&rarr;</span>
+          <span class="node active">7. Deployed_Dev</span>
+        </div>
+      </div>
+
+      <div class="shortcut-row">
+        <div class="shortcut-head">
+          <span class="scope-tag">scope: backend_only</span>
+          <span class="scope-desc">Skips Frontend build and QA; advances directly from certified BE QA to Scribe.</span>
+        </div>
+        <div class="track">
+          <span class="node active">1. Plan</span><span class="arrow">&rarr;</span>
+          <span class="node gate">Gate 1</span><span class="arrow">&rarr;</span>
+          <span class="node active">2. Build BE</span><span class="arrow">&rarr;</span>
+          <span class="node qa">3. QA BE</span><span class="arrow">&rarr;</span>
+          <span class="node skip">4. Build FE</span><span class="arrow">&rarr;</span>
+          <span class="node skip">5. QA FE</span><span class="arrow">&rarr;</span>
+          <span class="node active">6. Scribe</span><span class="arrow">&rarr;</span>
+          <span class="node gate">Gate 3</span><span class="arrow">&rarr;</span>
+          <span class="node active">7. Deployed_Dev</span>
+        </div>
+      </div>
+
+      <div class="shortcut-row">
+        <div class="shortcut-head">
+          <span class="scope-tag">scope: frontend_only</span>
+          <span class="scope-desc">Skips Backend build and QA; builds UI directly against an already-certified API.</span>
+        </div>
+        <div class="track">
+          <span class="node active">1. Plan + UX</span><span class="arrow">&rarr;</span>
+          <span class="node gate">Gate 1</span><span class="arrow">&rarr;</span>
+          <span class="node skip">2. Build BE</span><span class="arrow">&rarr;</span>
+          <span class="node skip">3. QA BE</span><span class="arrow">&rarr;</span>
+          <span class="node active">4. Build FE</span><span class="arrow">&rarr;</span>
+          <span class="node qa">5. QA FE</span><span class="arrow">&rarr;</span>
+          <span class="node active">6. Scribe</span><span class="arrow">&rarr;</span>
+          <span class="node gate">Gate 3</span><span class="arrow">&rarr;</span>
+          <span class="node active">7. Deployed_Dev</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

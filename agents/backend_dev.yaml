@@ -1,0 +1,41 @@
+id: backend_dev
+name: "Backend & DB Dev"
+tier: "tier_2"
+preconditions:
+  - "BE_In_Progress"
+postconditions:
+  - "BE_Gate2_Pending"
+  - "BE_In_QA"
+  - "Draft"
+skills:
+  - "onion-architecture"
+  - "safe-db-migrations"
+  - "strapi-builder"
+  - "api-contracts-validator"
+playbooks:
+  - "backend-build"
+permissions:
+  filesystem:
+    rw: ["backend/**"]
+    ro: ["specs/**", "memory/**", ".backlog/**", "backend/.env.example"]
+    deny: ["frontend/**", "specs/** (W)", "**/.env", "**/.env.*", "!**/.env.example", "**/.env.example (W)"]
+    state_rw_overrides: {}
+  shell:
+    enabled: true
+    allow_commands: ["npm", "pnpm", "yarn", "npx", "vitest", "jest", "pytest", "python", "python3", "alembic", "prisma", "go", "cargo"]
+    deny_commands: ["docker", "docker-compose", "rm -rf /"]
+    cwd_scope: "backend"
+  git:
+    mode: "rw_scoped"
+    allowed_branches: ["feat/issue-*"]
+    protected_branches: ["main", "dev"]
+    stage_globs: ["backend/**"]
+  aidlc_state:
+    allow_read: true
+    allow_handoff: true
+    allow_progress: true
+    allowed_transitions:
+      - "BE_In_Progress -> BE_Gate2_Pending"
+      - "BE_In_Progress -> BE_In_QA"
+      - "BE_In_Progress -> Draft"
+special_tools: []
